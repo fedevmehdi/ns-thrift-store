@@ -11,3 +11,6 @@ next-env.d.ts
 .env*
 
 .vercel
+
+/output/pdf/NS-Thrifts-Inventory-Guide.pdf
+/output/NS-Thrifts-Inventory-Example.csv
