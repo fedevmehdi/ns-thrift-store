@@ -1,0 +1,12 @@
+{
+  "whatsappNumber": "+923488283890",
+  "currency": "PKR",
+  "dropNumber": "001",
+  "location": {
+    "area": "F-8, Islamabad, Pakistan",
+    "address": "",
+    "latitude": 33.7116,
+    "longitude": 73.0396,
+    "approximate": true
+  }
+}
