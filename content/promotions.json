@@ -1,0 +1,4 @@
+[
+  { "code": "WELCOME10", "kind": "percent", "value": 10, "enabled": false },
+  { "code": "SAVE500", "kind": "fixed", "value": 500, "enabled": false }
+]

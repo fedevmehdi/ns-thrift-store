@@ -21,7 +21,9 @@ export type Pair = {
   sizeUSMen?: string;
   sizeUSWomen?: string;
   price: number;
+  salePrice?: number;
   condition: string;
+  conditionRating?: number;
   notes: string;
   status: "available" | "reserved" | "sold" | "sample";
   photos: string[];
@@ -30,6 +32,14 @@ export type Pair = {
   videoLabels: string[];
   insoleCm?: number;
 };
+
+export const conditionGrades = [
+  { rating: 5, label: "Like new" },
+  { rating: 4, label: "Very good" },
+  { rating: 3, label: "Good" },
+  { rating: 2, label: "Well worn" },
+  { rating: 1, label: "Heavy wear" },
+] as const;
 
 export const statusLabel = {
   available: "Available",
@@ -99,4 +109,5 @@ const priceFormat = new Intl.NumberFormat("en-PK", {
   maximumFractionDigits: 0,
 });
 export const priceLabel = (price: number) => priceFormat.format(price);
+export const listedPrice = (pair: Pair) => pair.salePrice ?? pair.price;
 export const dropNumber = settings.dropNumber;

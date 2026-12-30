@@ -1,5 +1,4 @@
 import type { Metadata } from "next";
-import "@fontsource/anton/latin-400.css";
 import "@fontsource-variable/dm-sans/wght.css";
 import "./globals.css";
 

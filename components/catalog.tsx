@@ -1,37 +1,69 @@
 "use client";
-import Image from "next/image";
-import { useEffect, useRef, useState } from "react";
-import { ArrowRight, Heart, LayoutGrid, SlidersHorizontal, X, Search } from "lucide-react";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { ArrowRight, ChevronDown, SlidersHorizontal, X, Search } from "lucide-react";
 import {
   alternativesFor,
   collections,
-  pairPath,
-  photoPreview,
-  priceLabel,
+  conditionGrades,
+  listedPrice,
   sizeSystems,
   type SizeSystem,
   type Collection,
-  statusLabel,
   type Pair,
 } from "@/lib/store";
 import CategoryLinks from "./category-links";
+import CategorySwitcher from "./category-switcher";
+import PairCard from "./pair-card";
 import PairDialog from "./pair-dialog";
 import SizeGuide from "./size-guide";
 
 import { useSavedPairs } from "./use-saved-pairs";
 
+const browseEvent = "ns-catalog-filters";
+const readSearch = () => window.location.search;
+const initialSearch = () => "";
+function subscribeToSearch(listener: () => void) {
+  window.addEventListener(browseEvent, listener);
+  window.addEventListener("popstate", listener);
+  return () => {
+    window.removeEventListener(browseEvent, listener);
+    window.removeEventListener("popstate", listener);
+  };
+}
+
+function updateFilters(values: Record<string, string>) {
+  const url = new URL(window.location.href);
+  for (const [key, value] of Object.entries(values)) {
+    if (value) url.searchParams.set(key, value);
+    else url.searchParams.delete(key);
+  }
+  window.history.replaceState(window.history.state, "", url);
+  window.dispatchEvent(new Event(browseEvent));
+}
+
 export default function Catalog({ pairs, collection }: { pairs: Pair[]; collection?: Collection }) {
-  const [category, setCategory] = useState("");
-  const [size, setSize] = useState("");
-  const [system, setSystem] = useState<SizeSystem>("sizeEU");
-  const [query, setQuery] = useState("");
-  const [sort, setSort] = useState("featured");
-  const [availableOnly, setAvailableOnly] = useState(false);
+  const search = useSyncExternalStore(subscribeToSearch, readSearch, initialSearch);
+  const params = new URLSearchParams(search);
+  const category = params.get("style") || "";
+  const size = params.get("size") || "";
+  const systemParam = params.get("system") ?? "";
+  const system = Object.hasOwn(sizeSystems, systemParam) ? systemParam as SizeSystem : "sizeEU";
+  const query = params.get("q") || "";
+  const sortParam = params.get("sort");
+  const sort = sortParam === "asc" || sortParam === "desc" ? sortParam : "";
+  const condition = Number(params.get("condition"));
+  const minCondition = conditionGrades.some(({ rating }) => rating === condition) ? condition : 0;
+  const availableOnly = params.get("available") === "1";
+  const onSale = params.get("sale") === "1";
+  params.delete("style");
+  const categorySearch = params.size ? `?${params}` : "";
   const [filters, setFilters] = useState(false);
   const { saved, toggle } = useSavedPairs();
   const [onlySaved, setOnlySaved] = useState(false);
   const [active, setActive] = useState<Pair>();
   const openedFrom = useRef<string | null>(null);
+  const toolbarStart = useRef<HTMLDivElement>(null);
+  const filterButton = useRef<HTMLButtonElement>(null);
   const collectionPairs = collection
     ? pairs.filter((p) => p.collections.includes(collection.id))
     : pairs;
@@ -63,110 +95,92 @@ export default function Catalog({ pairs, collection }: { pairs: Pair[]; collecti
       return;
     }
     window.history.replaceState(
-      null,
+      window.history.state,
       "",
-      onlySaved ? "#saved" : window.location.pathname,
+      window.location.pathname + window.location.search + (onlySaved ? "#saved" : ""),
     );
     setActive(undefined);
   }
   function reset() {
-    setCategory("");
-    setSize("");
-    setQuery("");
-    setSort("featured");
-    setAvailableOnly(false);
+    updateFilters({ style: "", size: "", system: "", q: "", sort: "", condition: "", available: "", sale: "" });
   }
-  const needle = query.trim().toLowerCase();
-  const visible = collectionPairs.filter(
-    (p) =>
-      (!onlySaved || saved.includes(p.id)) &&
-      (!category || p.category === category) &&
-      (!size || size === p[system]) &&
-      (!availableOnly || p.status === "available") &&
-      [
-        p.name,
-        p.id,
-        p.category,
-        ...collections.filter(({ id }) => p.collections.includes(id)).map(({ label }) => label),
-        ...Object.entries(sizeSystems).map(([key, label]) =>
-          p[key as SizeSystem] ? `${label} ${p[key as SizeSystem]}` : "",
-        ),
-        p.notes,
-      ]
-        .join(" ")
-        .toLowerCase()
-        .includes(needle),
-  );
-  if (sort !== "featured")
+  const needle = query.trim().toLowerCase().split(/\s+/).filter(Boolean);
+  const visible = collectionPairs.filter((p) => {
+    if (
+      (onlySaved && !saved.includes(p.id)) ||
+      (category && p.category !== category) ||
+      (size && size !== p[system]) ||
+      (availableOnly && p.status !== "available") ||
+      (onSale && (p.status !== "available" || p.salePrice === undefined)) ||
+      (minCondition && (p.conditionRating ?? 0) < minCondition)
+    ) return false;
+    const searchable = [
+      p.name, p.id, p.category, p.condition, p.notes,
+      ...collections.filter(({ id }) => p.collections.includes(id)).map(({ label }) => label),
+      ...Object.entries(sizeSystems).map(([key, label]) =>
+        p[key as SizeSystem] ? `${label} ${p[key as SizeSystem]}` : "",
+      ),
+    ].join(" ").toLowerCase();
+    return needle.every((term) => searchable.includes(term));
+  });
+  if (sort)
     visible.sort((a, b) =>
-      sort === "asc" ? a.price - b.price : b.price - a.price,
+      sort === "asc" ? listedPrice(a) - listedPrice(b) : listedPrice(b) - listedPrice(a),
     );
-  const activeFilters =
-    Number(!!size) + Number(!!needle) + Number(!!category) +
-    Number(sort !== "featured") + Number(availableOnly);
+  const extraFilters = Number(!!category) + Number(!!sort) + Number(!!minCondition) + Number(availableOnly) + Number(onSale);
+  const hasFilters = extraFilters > 0 || !!size || !!needle.length;
   const title = onlySaved ? "Saved pairs" : collection?.label ?? "All pairs";
   return (
     <section className="wrap catalog" id="shop" tabIndex={-1} aria-labelledby="catalog-title">
-      <CategoryLinks shop active={collection?.id} all={!onlySaved && !collection} saved={onlySaved} />
-      <div className="toolbar">
-        <button
-          className="category-jump"
-          type="button"
-          onClick={() => {
-            const nav = document.getElementById("categories");
-            nav?.scrollIntoView();
-            const link = nav?.querySelector<HTMLElement>('[aria-current="page"]')
-              ?? nav?.querySelector<HTMLElement>(".collection-links a");
-            link?.focus({ preventScroll: true });
-          }}
-        >
-          <LayoutGrid size={17} aria-hidden="true" /> Choose a category
-        </button>
+      <label className="search catalog-search">
+        <Search size={18} aria-hidden="true" />
+        <span className="sr-only">Search pairs</span>
+        <input
+          type="search"
+          value={query}
+          maxLength={100}
+          onChange={(event) => updateFilters({ q: event.target.value })}
+          placeholder="Search name, size or pair ID"
+        />
+      </label>
+      <CategoryLinks shop active={collection?.id} all={!onlySaved && !collection} saved={onlySaved} search={categorySearch} />
+      <div ref={toolbarStart} />
+      <div className="toolbar" aria-label="Browse controls" role="group">
+        <CategorySwitcher active={collection} saved={onlySaved} search={categorySearch} />
+        <div className="quick-size">
+          <select
+            aria-label={`${sizeSystems[system]} size`}
+            value={size}
+            onChange={(event) => updateFilters({ size: event.target.value })}
+          >
+            <option value="">Any size</option>
+            {sizes.map((value) => <option key={value} value={value}>{sizeSystems[system]} {value}</option>)}
+          </select>
+          <ChevronDown size={14} aria-hidden="true" />
+        </div>
         <button
           className="filter-btn"
+          ref={filterButton}
           onClick={() => {
-            const gridBottom = document.getElementById("categories")?.getBoundingClientRect().bottom;
-            if (!filters && gridBottom !== undefined && gridBottom < 0)
-              window.scrollTo({ top: window.scrollY + gridBottom });
+            if (!filters && (toolbarStart.current?.getBoundingClientRect().top ?? 0) < 0)
+              toolbarStart.current?.scrollIntoView();
             setFilters(!filters);
           }}
           aria-controls="filters"
           aria-expanded={filters}
         >
-          <SlidersHorizontal size={16} /> Filters
-          {activeFilters > 0 ? ` (${activeFilters})` : ""}
+          <SlidersHorizontal size={16} aria-hidden="true" /> Filters
+          {extraFilters > 0 ? ` (${extraFilters})` : ""}
         </button>
       </div>
       {filters && (
         <div className="filter-panel" id="filters">
           <label>
-            <span>Search pairs</span>
-            <div className="search">
-              <Search size={15} />
-              <input
-                type="search"
-                value={query}
-                onChange={(e) => setQuery(e.target.value)}
-                placeholder="Name, size, or pair ID"
-              />
-            </div>
-          </label>
-          <label>
-            Shoe style
-            <select value={category} onChange={(e) => setCategory(e.target.value)}>
-              <option value="">Any style</option>
-              {categories.map((style) => <option key={style}>{style}</option>)}
-            </select>
-          </label>
-          <label>
             Size system
             <select
               aria-label="Size system"
               value={system}
-              onChange={(e) => {
-                setSystem(e.target.value as SizeSystem);
-                setSize("");
-              }}
+              onChange={(event) => updateFilters({ system: event.target.value, size: "" })}
             >
               {Object.entries(sizeSystems).map(([key, label]) => (
                 <option key={key} value={key}>
@@ -176,16 +190,23 @@ export default function Catalog({ pairs, collection }: { pairs: Pair[]; collecti
             </select>
           </label>
           <label>
-            {sizeSystems[system]} size
-            <select
-              aria-label={`${sizeSystems[system]} size`}
-              value={size}
-              onChange={(e) => setSize(e.target.value)}
-            >
-              <option value="">Any size</option>
-              {sizes.map((s) => (
-                <option key={s}>{s}</option>
+            Condition
+            <select aria-label="Condition" value={minCondition} onChange={(event) =>
+              updateFilters({ condition: event.target.value === "0" ? "" : event.target.value })
+            }>
+              <option value={0}>Any condition</option>
+              {conditionGrades.map(({ rating, label }) => (
+                <option key={rating} value={rating}>
+                  {rating}{rating < 5 ? "+" : ""} stars · {label}
+                </option>
               ))}
+            </select>
+          </label>
+          <label>
+            Shoe style
+            <select aria-label="Shoe style" value={category} onChange={(event) => updateFilters({ style: event.target.value })}>
+              <option value="">Any style</option>
+              {categories.map((style) => <option key={style}>{style}</option>)}
             </select>
           </label>
           <label>
@@ -193,9 +214,9 @@ export default function Catalog({ pairs, collection }: { pairs: Pair[]; collecti
             <select
               aria-label="Sort by"
               value={sort}
-              onChange={(e) => setSort(e.target.value)}
+              onChange={(event) => updateFilters({ sort: event.target.value })}
             >
-              <option value="featured">Featured</option>
+              <option value="">Featured</option>
               <option value="asc">Price: low to high</option>
               <option value="desc">Price: high to low</option>
             </select>
@@ -204,78 +225,44 @@ export default function Catalog({ pairs, collection }: { pairs: Pair[]; collecti
             <input
               type="checkbox"
               checked={availableOnly}
-              onChange={(e) => setAvailableOnly(e.target.checked)}
+              onChange={(event) => updateFilters({ available: event.target.checked ? "1" : "" })}
             />
             Available only
           </label>
-          <button className="text-link" onClick={reset}>
-            Reset <X size={13} />
-          </button>
+          <label className="availability-filter">
+            <input
+              type="checkbox"
+              checked={onSale}
+              onChange={(event) => updateFilters({ sale: event.target.checked ? "1" : "" })}
+            />
+            On sale only
+          </label>
           <SizeGuide />
+          <button className="button" type="button" onClick={() => {
+            setFilters(false);
+            filterButton.current?.focus({ preventScroll: true });
+          }}>Done</button>
         </div>
       )}
       <div className="catalog-top">
         <h2 id="catalog-title">{title}</h2>
-        <p className="count" role="status">
-          {visible.length} {visible.length === 1 ? "pair" : "pairs"}
-        </p>
+        <div className="catalog-count">
+          <p className="count" role="status">{visible.length} {visible.length === 1 ? "pair" : "pairs"}</p>
+          {hasFilters && <button type="button" className="text-link" onClick={reset}>Clear filters <X size={13} aria-hidden="true" /></button>}
+        </div>
       </div>
       <div className="grid" key={collection?.id || "all"}>
         {visible.map((p) => (
-          <article className="card" key={p.id}>
-            <a
-              href={pairPath(p.id)}
-              onClick={(e) => {
-                if (
-                  e.ctrlKey ||
-                  e.metaKey ||
-                  e.shiftKey ||
-                  e.altKey ||
-                  e.button !== 0
-                )
-                  return;
-                e.preventDefault();
-                openedFrom.current = window.location.hash;
-                window.location.hash = `${onlySaved ? "saved/" : ""}pair-${p.id}`;
-              }}
-              className="card-main"
-              aria-label={`View ${p.name}, EU ${p.sizeEU}, PK ${p.sizePK || "unconfirmed"}, ${priceLabel(p.price)}`}
-            >
-              <div className="photo">
-                <Image
-                  src={photoPreview(p.photos[0], 480)}
-                  alt={p.name}
-                  height={640}
-                  width={640}
-                />
-                <span className="size-tag">
-                  <span>EU {p.sizeEU}</span>
-                  <span>PK {p.sizePK || "—"}</span>
-                </span>
-              </div>
-              <div className="card-meta">
-                {p.category}
-                <span>{statusLabel[p.status]}</span>
-              </div>
-              <h3>{p.name}</h3>
-              <p className="card-condition">{p.condition}</p>
-              <div className="card-price">
-                {priceLabel(p.price)}
-                <ArrowRight size={16} />
-              </div>
-            </a>
-            <button
-              className="heart icon-btn"
-              onClick={() => toggle(p.id)}
-              aria-label={`${saved.includes(p.id) ? "Unsave" : "Save"} ${p.name}`}
-              aria-pressed={saved.includes(p.id)}
-            >
-              <Heart
-                size={16}
-                fill={saved.includes(p.id) ? "currentColor" : "none"}
-              />
-            </button>
-          </article>
+          <PairCard
+            key={p.id}
+            pair={p}
+            saved={saved.includes(p.id)}
+            toggle={() => toggle(p.id)}
+            open={() => {
+              openedFrom.current = window.location.hash;
+              window.location.hash = `${onlySaved ? "saved/" : ""}pair-${p.id}`;
+            }}
+          />
         ))}
       </div>
       {!visible.length && (
@@ -292,7 +279,7 @@ export default function Catalog({ pairs, collection }: { pairs: Pair[]; collecti
               ? "Tap the heart on any pair to keep it here."
               : collection && !collectionPairs.length
               ? "Check the full drop or request a WhatsApp update in your size."
-              : "Try another size or check the full drop."}
+              : "Try changing the search or filters."}
           </p>
           {collection && !collectionPairs.length ? (
             <a className="text-link" href="#next-drop">
@@ -302,11 +289,7 @@ export default function Catalog({ pairs, collection }: { pairs: Pair[]; collecti
             <a className="text-link" href="#all">
               Browse all pairs <ArrowRight size={15} />
             </a>
-          ) : (
-            <button className="text-link" onClick={reset}>
-              Clear filters <X size={14} />
-            </button>
-          )}
+          ) : null}
         </div>
       )}
       {active && (

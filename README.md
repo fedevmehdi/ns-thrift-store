@@ -16,11 +16,24 @@ The four initial pairs use generated product images and illustrative prices and 
 
 The catalogue lives at `/products/`. Keep `category` for the shoe style, such as Runners or Court. In the optional `collections` column, enter `football`, `skechers-slip-ons`, `joggers`, or `ladies` to include the pair in a shop collection. Separate multiple values with a vertical bar, for example `skechers-slip-ons|ladies`. A blank cell leaves the pair in All pairs. To share a collection, tap its tile and copy the address from your browser, for example `/products/football/`.
 
+Shoppers can search above the category tiles and choose a size from the sticky toolbar. The Categories menu switches collections while keeping the search, size, condition, availability, sale, and sort selections. Shoe style applies within the currently selected collection.
+
+### Grade shoe condition
+
+Enter a whole number in the optional `conditionRating` column. Use **5** for like new, **4** for very good with light wear, **3** for good with visible wear, **2** for well worn, and **1** for heavy wear. The card and detail page show the seller’s stars alongside the existing `condition` text. Keep specific scuffs, repairs, and sole wear in `notes` and show them in the photos. A blank grade shows the condition text. Minimum-star filters include only pairs graded at or above the selected level.
+
 ## Change the WhatsApp number
 
 Edit `whatsappNumber` in `content/store.json` and redeploy. Use the international number with country code. Every contact and purchase link reads this setting. The same file sets the currency and printed drop number. The current currency is PKR.
 
 Each available pair opens a WhatsApp draft with its name, ID, EU size, price, and shareable URL. The customer presses Send. The store confirms stock before payment. Saved pairs stay in the customer’s browser.
+
+## Sale prices and promo codes
+
+- For a **sale on one pair**, leave the regular price in `price` and enter the lower whole-rupee amount in `salePrice` in `content/products.csv`. For example, enter `4200` and `3800`. The catalogue shows both prices, sorts by the sale price, and sends that price to WhatsApp. Clear `salePrice` to end the sale.
+- For a **promo code**, edit `content/promotions.json`. Set `kind` to `percent` for a whole percentage from 1 to 99, or `fixed` for a whole PKR amount. Set `enabled` to `true` to offer the code, or `false` to end it. Use a unique code of 3 to 24 characters made from letters, digits, hyphens, and underscores. Start the code with a letter or digit. Both example codes start disabled.
+- Publish the change through the usual deploy. Shoppers can enter one code on an available, regular-priced pair. The site treats upper- and lowercase entries alike, rounds percentage savings to the nearest rupee, and keeps the total positive.
+- Promo codes are public offers in the static site. Confirm the current price, code, stock, and delivery in WhatsApp before accepting payment. The draft includes the applied code, original price, savings, and quoted pair total.
 
 ## Send one link per pair
 
@@ -70,7 +83,7 @@ Import the repository into the store’s Vercel team, select the Next.js preset,
 | Fit is an early elimination criterion in apparel browsing. | EU sizes appear directly on the cards and in a catalog filter. The ordering guide invites customers to request an insole measurement. [Baymard apparel UX research](https://baymard.com/research-articles/apparel-ecommerce-ux-research-launch) |
 | WhatsApp supports prefilled, recipient-specific links. | One customer action carries the exact pair into a conversation, with the same destination used across the store. [WhatsApp click to chat](https://faq.whatsapp.com/5913398998672934) |
 
-The on-foot campaign, orange headline underline, condensed headlines, and lime accents carry the storefront’s visual identity. The campaign entrance, collection changes, and gallery interactions respect reduced-motion preferences.
+The on-foot campaign, orange headline accent, and lime selection states carry the storefront’s visual identity. The homepage leads into the category grid and up to four available pairs. The campaign entrance, collection changes, and gallery interactions respect reduced-motion preferences.
 
 ## Why a repository-backed catalog
 

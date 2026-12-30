@@ -6,7 +6,13 @@ export default function StoreFooter() {
   return (
     <footer>
       <div className="wrap foot">
-        <Image src="/brand/ns-white.webp" width={65} height={38} alt="NS Thrifts" />
+        <Image
+          className="brand-mark"
+          src="/brand/ns-white.webp"
+          width={65}
+          height={38}
+          alt="NS Thrifts"
+        />
         <span>© {new Date().getUTCFullYear()} NS Thrifts</span>
         <Link href="/#visit">Visit our store</Link>
         <a href="#top">

@@ -1,7 +1,7 @@
 import { existsSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { parse } from "csv-parse/sync";
-import { collections, type Pair } from "./store";
+import { collections, conditionGrades, type Pair } from "./store";
 
 export function readCatalog(): Pair[] {
   const source = readFileSync(
@@ -45,6 +45,14 @@ export function readCatalog(): Pair[] {
     }
     if (!Number.isSafeInteger(price) || price <= 0)
       fail("Price must be a positive whole number.");
+    const salePrice = row.salePrice?.trim() ? Number(row.salePrice) : undefined;
+    if (salePrice !== undefined &&
+        (!Number.isSafeInteger(salePrice) || salePrice <= 0 || salePrice >= price))
+      fail("Sale price must be a positive whole number below the regular price.");
+    const conditionRating = row.conditionRating?.trim() ? Number(row.conditionRating) : undefined;
+    if (conditionRating !== undefined &&
+        !conditionGrades.some(({ rating }) => rating === conditionRating))
+      fail("Condition rating must be a whole number from 1 to 5.");
     if (!Number.isFinite(Number(row.sizeEU)) || Number(row.sizeEU) <= 0)
       fail("Enter a numeric EU size.");
     if (!["available", "reserved", "sold", "sample"].includes(row.status))
@@ -108,7 +116,9 @@ export function readCatalog(): Pair[] {
       sizeUSMen: row.sizeUSMen?.trim() || undefined,
       sizeUSWomen: row.sizeUSWomen?.trim() || undefined,
       price,
+      salePrice,
       condition: row.condition,
+      conditionRating,
       notes: row.notes,
       status: row.status as Pair["status"],
       photos,

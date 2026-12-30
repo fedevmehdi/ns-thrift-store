@@ -8,6 +8,7 @@ import SharedPair from "@/components/shared-pair";
 import { readCatalog } from "@/lib/catalog";
 import {
   alternativesFor,
+  listedPrice,
   pairPath,
   priceLabel,
   productsPath,
@@ -27,7 +28,7 @@ async function getPair(params: Props["params"]) {
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const pair = await getPair(params);
   const title = `${pair.name} · EU ${pair.sizeEU} | NS Thrifts`;
-  const description = `${statusLabel[pair.status]} · ${priceLabel(pair.price)} · ${pair.condition}. ${pair.notes}`;
+  const description = `${statusLabel[pair.status]} · ${priceLabel(listedPrice(pair))} · ${pair.condition}. ${pair.notes}`;
   const host =
     process.env.VERCEL_PROJECT_PRODUCTION_URL || process.env.VERCEL_URL;
   const base =
@@ -53,8 +54,9 @@ export default async function PairPage({ params }: Props) {
   return (
     <main className="wrap pair-page">
       <header>
-        <Link href="/">
+        <Link className="brand-home" href="/">
           <Image
+            className="brand-mark"
             src="/brand/ns-black.webp"
             width={65}
             height={38}

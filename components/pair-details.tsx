@@ -1,12 +1,16 @@
 "use client";
 
 import PairGallery from "./pair-gallery";
+import PairPrice from "./pair-price";
+import PairCondition from "./pair-condition";
 import SizeGuide from "./size-guide";
-import { useState, useSyncExternalStore } from "react";
+import { useId, useState, useSyncExternalStore } from "react";
 import { ArrowUpRight, Check, ChevronDown, Copy, Heart } from "lucide-react";
+import { hasPromotions, quotePromotion } from "@/lib/promotions";
 import {
   chatLink,
   followLink,
+  listedPrice,
   pairPath,
   priceLabel,
   sizeSystems,
@@ -32,6 +36,9 @@ export default function PairDetails({
   const [copyState, setCopyState] = useState<"idle" | "copied" | "manual">(
     "idle",
   );
+  const promoId = useId();
+  const [promoInput, setPromoInput] = useState("");
+  const [promoResult, setPromoResult] = useState<ReturnType<typeof quotePromotion>>();
   const origin = useSyncExternalStore(
     subscribeOrigin,
     clientOrigin,
@@ -42,7 +49,14 @@ export default function PairDetails({
   const canOrder = pair.status === "available";
   const unavailable = pair.status === "sold" || pair.status === "reserved";
   const Heading = fullPage ? "h1" : "h2";
-  const message = `Hi NS Thrifts! ${sample ? "Do you have a pair similar to" : "I'd like to order"} ${pair.name} (${pair.id}), EU ${pair.sizeEU}, ${priceLabel(pair.price)}. ${url}`;
+  const promoEligible = hasPromotions && canOrder && pair.salePrice === undefined;
+  const promo = promoEligible && promoResult && "code" in promoResult ? promoResult : undefined;
+  const promoError = promoResult && "error" in promoResult ? promoResult.error : undefined;
+  const total = promo?.total ?? listedPrice(pair);
+  const promoLine = promo
+    ? ` Promo code ${promo.code} saves ${priceLabel(promo.savings)} off ${priceLabel(pair.price)}.`
+    : "";
+  const message = `Hi NS Thrifts! ${sample ? "Do you have a pair similar to" : "I'd like to order"} ${pair.name} (${pair.id}), EU ${pair.sizeEU}, ${priceLabel(total)}.${promoLine} ${url}`;
   async function copy() {
     try {
       await navigator.clipboard.writeText(
@@ -61,7 +75,7 @@ export default function PairDetails({
           {pair.category} / {pair.id}
         </div>
         <Heading id="pair-title">{pair.name}</Heading>
-        <strong className="detail-price">{priceLabel(pair.price)}</strong>
+        <div className="detail-price"><PairPrice regular={pair.price} total={total} /></div>
         <span className={`stock-state ${pair.status}`}>
           {statusLabel[pair.status]}
         </span>
@@ -85,7 +99,7 @@ export default function PairDetails({
           )}
           <div>
             <dt>Condition</dt>
-            <dd>{pair.condition}</dd>
+            <dd><PairCondition pair={pair} /></dd>
           </div>
         </dl>
         <details className="other-sizes">
@@ -106,6 +120,52 @@ export default function PairDetails({
             Illustrative listing. Photos, measurements, and pricing are
             examples.
           </p>
+        )}
+        {promoEligible && (
+          <form
+            className="promo-form"
+            onSubmit={(event) => {
+              event.preventDefault();
+              if (!promo) setPromoResult(quotePromotion(promoInput, pair.price));
+            }}
+          >
+            <label htmlFor={promoId}>Promo code</label>
+            <div className="promo-entry">
+              <input
+                id={promoId}
+                name="promo"
+                autoComplete="off"
+                autoCapitalize="characters"
+                spellCheck={false}
+                maxLength={24}
+                value={promoInput}
+                readOnly={!!promo}
+                aria-invalid={!!promoError}
+                aria-describedby={`${promoId}-result`}
+                onChange={(event) => {
+                  setPromoInput(event.target.value);
+                  setPromoResult(undefined);
+                }}
+              />
+              {promo ? (
+                <button type="button" className="button" onClick={() => {
+                  setPromoResult(undefined);
+                  setPromoInput("");
+                }}>
+                  Remove
+                </button>
+              ) : (
+                <button className="button" type="submit" disabled={!promoInput.trim()}>
+                  Apply
+                </button>
+              )}
+            </div>
+            <p id={`${promoId}-result`} className={promoError ? "promo-error" : "promo-result"} role="status">
+              {promoError ?? (promo
+                ? `${promo.code} applied. Pair total ${priceLabel(promo.total)} before delivery.`
+                : "")}
+            </p>
+          </form>
         )}
         {(canOrder || sample) && (
           <a
@@ -130,7 +190,7 @@ export default function PairDetails({
                 <strong>Available in EU {pair.sizeEU}</strong>
                 {alternatives.map((p) => (
                   <a key={p.id} href={pairPath(p.id)}>
-                    {p.name} · {priceLabel(p.price)} ↗
+                    {p.name} · {priceLabel(listedPrice(p))} ↗
                   </a>
                 ))}
               </div>

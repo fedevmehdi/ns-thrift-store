@@ -1,12 +1,14 @@
 import Image from "next/image";
-import { ArrowUpRight } from "lucide-react";
+import { ArrowRight, ArrowUpRight, MapPin } from "lucide-react";
 import CategoryLinks from "@/components/category-links";
+import FeaturedPairs from "@/components/featured-pairs";
 import LegacyShopLink from "@/components/legacy-shop-link";
 import StoreFooter from "@/components/store-footer";
 import StoreHeader from "@/components/store-header";
 import StoreVisit from "@/components/store-visit";
 import DropFollowup from "@/components/drop-followup";
-import { chatLink, dropNumber } from "@/lib/store";
+import { readCatalog } from "@/lib/catalog";
+import { chatLink, productsPath } from "@/lib/store";
 
 const ordering = [
   [
@@ -28,6 +30,11 @@ const ordering = [
 ];
 
 export default function Home() {
+  const pairs = readCatalog();
+  const available = pairs.filter(({ status }) => status === "available");
+  const featured = available.length || pairs.some(({ status }) => status !== "sample")
+    ? available
+    : pairs;
   return (
     <>
       <LegacyShopLink />
@@ -38,17 +45,15 @@ export default function Home() {
       <main id="top">
         <section className="hero wrap" aria-labelledby="headline">
           <div className="intro">
-            <div className="drop-label">
-              <span className="dot" /> THE SNEAKER EDIT{" "}
-              <span className="label-divider" /> VOL. {dropNumber}
-            </div>
+            <p className="hero-location"><MapPin size={15} aria-hidden="true" /> F-8, Islamabad</p>
             <h1 id="headline">
-              OLD SOLES.
-              <br />
-              <span>NEW STORIES.</span>
+              Old soles.<br />
+              New stories<span>.</span>
             </h1>
-            <p>Handpicked, pre-loved shoes from F-8, Islamabad.</p>
-            <CategoryLinks />
+            <p>Handpicked thrift shoes. Check the fit and wear before you order.</p>
+            <a className="button dark" href={productsPath}>
+              Shop shoes <ArrowRight size={17} aria-hidden="true" />
+            </a>
           </div>
           <figure className="campaign">
             <picture>
@@ -65,12 +70,10 @@ export default function Home() {
                 alt="Cream and navy mesh runners worn with faded denim on concrete steps"
               />
             </picture>
-            <figcaption>
-              <span>THE STREET EDIT</span>
-              <span>ISLAMABAD / F-8</span>
-            </figcaption>
           </figure>
         </section>
+        <div className="wrap home-categories"><CategoryLinks /></div>
+        <FeaturedPairs pairs={featured.slice(0, 4)} />
         <DropFollowup />
         <section className="story" id="about">
           <div className="wrap story-inner">

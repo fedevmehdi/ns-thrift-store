@@ -12,8 +12,8 @@ export default function ShopLayout({ children }: { children: React.ReactNode }) 
       <StoreHeader shop />
       <main id="top">
         <div className="wrap shop-intro">
-          <div className="eyebrow"><i /> DROP NO. {dropNumber}</div>
-          <h1>SHOP SHOES<span>.</span></h1>
+          <div className="eyebrow"><i /> Drop {dropNumber}</div>
+          <h1>Shop shoes<span>.</span></h1>
         </div>
         {children}
         <DropFollowup />

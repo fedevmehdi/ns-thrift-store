@@ -8,9 +8,9 @@ export default function StoreHeader({ shop = false }: { shop?: boolean }) {
   return (
     <header className="mast">
       <div className="wrap mast-inner">
-        <Link href="/" aria-label="NS Thrifts home">
+        <Link className="brand-home" href="/" aria-label="NS Thrifts home">
           <Image
-            className="logo"
+            className="logo brand-mark"
             src="/brand/ns-black.webp"
             width={246}
             height={142}
@@ -28,7 +28,7 @@ export default function StoreHeader({ shop = false }: { shop?: boolean }) {
             <Heart size={20} />
           </a>
           <a className="chat" href={chatLink()} target="_blank" rel="noreferrer">
-            <MessageCircle size={16} /> Let’s chat <ArrowUpRight size={15} />
+            <MessageCircle size={16} aria-hidden="true" /> WhatsApp <ArrowUpRight size={15} aria-hidden="true" />
           </a>
         </div>
       </div>
